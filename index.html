@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Guessing Game</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-hover: #0ea5e9;
+    --high: #f87171;
+    --low: #60a5fa;
+    --win: #4ade80;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: linear-gradient(135deg, var(--bg), #1e293b);
+    color: var(--text);
+    padding: 1rem;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 2.5rem;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  }
+
+  h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.75rem;
+    text-align: center;
+  }
+
+  .subtitle {
+    text-align: center;
+    color: var(--muted);
+    margin: 0 0 2rem;
+    font-size: 0.95rem;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  input {
+    flex: 1;
+    padding: 0.85rem 1rem;
+    font-size: 1.1rem;
+    border: 2px solid #334155;
+    border-radius: 8px;
+    background: #0f172a;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input:focus { border-color: var(--accent); }
+
+  button {
+    padding: 0.85rem 1.25rem;
+    font-size: 1rem;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #0f172a;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  button:hover { background: var(--accent-hover); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .feedback {
+    text-align: center;
+    font-size: 1.15rem;
+    font-weight: 500;
+    min-height: 1.5em;
+    margin-bottom: 1rem;
+  }
+
+  .feedback.high { color: var(--high); }
+  .feedback.low { color: var(--low); }
+  .feedback.win { color: var(--win); }
+
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 0.9rem;
+    border-top: 1px solid #334155;
+    padding-top: 1rem;
+  }
+
+  .reset {
+    width: 100%;
+    margin-top: 1rem;
+    background: #334155;
+    color: var(--text);
+  }
+
+  .reset:hover { background: #475569; }
+
+  .history {
+    margin-top: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    justify-content: center;
+  }
+
+  .chip {
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    background: #334155;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Guessing Game</h1>
+    <p class="subtitle">I'm thinking of a number between 1 and 100.</p>
+
+    <form id="guess-form" class="input-row">
+      <input
+        id="guess-input"
+        type="number"
+        min="1"
+        max="100"
+        placeholder="Your guess"
+        autocomplete="off"
+        autofocus
+      />
+      <button type="submit">Guess</button>
+    </form>
+
+    <div id="feedback" class="feedback">Make your first guess!</div>
+
+    <div class="stats">
+      <span>Tries: <strong id="tries">0</strong></span>
+      <span>Range: <strong id="range">1 – 100</strong></span>
+    </div>
+
+    <div id="history" class="history"></div>
+
+    <button id="reset" class="reset" type="button">New Game</button>
+  </div>
+
+<script>
+  const form = document.getElementById('guess-form');
+  const input = document.getElementById('guess-input');
+  const feedback = document.getElementById('feedback');
+  const triesEl = document.getElementById('tries');
+  const rangeEl = document.getElementById('range');
+  const historyEl = document.getElementById('history');
+  const resetBtn = document.getElementById('reset');
+
+  let secret, tries, low, high, history, won;
+
+  function newGame() {
+    secret = Math.floor(Math.random() * 100) + 1;
+    tries = 0;
+    low = 1;
+    high = 100;
+    history = [];
+    won = false;
+    feedback.textContent = "Make your first guess!";
+    feedback.className = "feedback";
+    triesEl.textContent = "0";
+    rangeEl.textContent = "1 – 100";
+    historyEl.innerHTML = "";
+    input.value = "";
+    input.disabled = false;
+    form.querySelector('button').disabled = false;
+    input.focus();
+  }
+
+  function setFeedback(text, kind) {
+    feedback.textContent = text;
+    feedback.className = "feedback " + (kind || "");
+  }
+
+  function addChip(guess, kind) {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    const arrow = kind === 'high' ? '↓' : kind === 'low' ? '↑' : '✓';
+    chip.textContent = `${guess} ${arrow}`;
+    historyEl.appendChild(chip);
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (won) return;
+
+    const guess = parseInt(input.value, 10);
+    if (Number.isNaN(guess) || guess < 1 || guess > 100) {
+      setFeedback("Enter a number between 1 and 100.", "high");
+      return;
+    }
+
+    tries += 1;
+    triesEl.textContent = tries;
+    history.push(guess);
+
+    if (guess === secret) {
+      won = true;
+      setFeedback(`You got it in ${tries} ${tries === 1 ? 'try' : 'tries'}!`, "win");
+      addChip(guess, 'win');
+      input.disabled = true;
+      form.querySelector('button').disabled = true;
+    } else if (guess < secret) {
+      if (guess >= low) low = guess + 1;
+      setFeedback("Too low!", "low");
+      addChip(guess, 'low');
+    } else {
+      if (guess <= high) high = guess - 1;
+      setFeedback("Too high!", "high");
+      addChip(guess, 'high');
+    }
+
+    rangeEl.textContent = `${low} – ${high}`;
+    input.value = "";
+    input.focus();
+  });
+
+  resetBtn.addEventListener('click', newGame);
+
+  newGame();
+</script>
+</body>
+</html>
